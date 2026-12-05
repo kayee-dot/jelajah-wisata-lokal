@@ -1,3 +1,16 @@
+<?php
+include "koneksi.php";
+
+// Mengambil data wisata dari database
+$query = mysqli_query($conn, "SELECT * FROM wisata ORDER BY id ASC");
+
+$dataWisata = [];
+
+while ($data = mysqli_fetch_assoc($query)) {
+    $dataWisata[] = $data;
+}
+?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -62,13 +75,14 @@
 
     <!-- MENU KANAN -->
     <nav>
-        <a href="beranda.html">Beranda</a>
-        <a href="sejarah.html">Sejarah</a>
-        <a href="data_wisata.html" class="active">Data Wisata</a>
-        <a href="rekomendasi.html">Rekomendasi</a>
-        <a href="lokasi.html">Lokasi</a>
-        <a href="review.html">Review</a>
-    </nav>
+    <a href="beranda.php">Beranda</a>
+    <a href="sejarah.php">Sejarah</a>
+    <a href="data_wisata.php" class="active" >Data Wisata</a>
+    <a href="rekomendasi.php">Rekomendasi</a>
+    <a href="lokasi.php">Lokasi</a>
+    <a href="review.php">Review</a>
+    <a href="admin/login.php">Admin</a>
+</nav>
 
 </header>
 
@@ -107,7 +121,54 @@
                     </tr>
                 </thead>
 
-                <tbody id="tabelWisata"></tbody>
+            <tbody>
+                <?php
+                $no = 1;
+
+                foreach ($dataWisata as $data) {
+                 ?>
+        <tr>
+            <td><?= $no++; ?></td>
+
+            <td>
+                <?= htmlspecialchars($data['nama']); ?>
+            </td>
+
+            <td>
+                <?= htmlspecialchars($data['kategori']); ?>
+            </td>
+
+            <td>
+                <?= htmlspecialchars($data['tahun_didirikan'] ?? '-'); ?>
+            </td>
+
+            <td>
+                <?= htmlspecialchars($data['harga_tiket'] ?: 'Gratis'); ?>
+            </td>
+
+            <td>
+                <?php
+                $urlLokasi = "https://www.google.com/maps/search/?api=1&query="
+                    . urlencode($data['nama'] . ", Bandung");
+                ?>
+
+                <a href="<?= htmlspecialchars($urlLokasi); ?>"
+                   target="_blank"
+                   rel="noopener noreferrer">
+                    Lihat Lokasi
+                </a>
+            </td>
+        </tr>
+    <?php } ?>
+
+    <?php if (empty($dataWisata)) { ?>
+        <tr>
+            <td colspan="6" class="text-center">
+                Belum ada data wisata.
+            </td>
+        </tr>
+    <?php } ?>
+</tbody>
             </table>
         </div>
 
@@ -134,57 +195,29 @@
 
     <!-- JavaScript -->
     <script src="Asset/js/bootstrap.bundle.min.js"></script>
+    <?php
+// Mengambil nama wisata untuk kategori grafik
+        $namaWisata = array_column($dataWisata, 'nama');
+
+// Mengambil tahun berdirinya wisata
+        $tahunWisata = array_map(
+        function ($item) {
+        return $item['tahun_didirikan'] !== null
+            ? (int) $item['tahun_didirikan']
+            : null;
+    },
+    $dataWisata
+    );
+    ?>
+
     <script>
-        // Data wisata Bandung
-        const dataWisata = [
-            {
-                nama: "Taman Tegalega", kategori: "Taman", tahun: "1933", harga: 0
-            },
-            {
-                nama: "Museum Konferensi Asia Afrika", kategori: "Museum", tahun: "1980", harga: 0
-            },
-            {
-                nama: "Alun-Alun Bandung", kategori: "Ruang Publik", tahun: "1980", harga: 0
-            },
-            {
-                nama: "Saung Angklung Udjo", kategori: "Wisata Budaya", tahun: "1966", harga: "60.000 - 85.000"
-            },
-            {
-                nama: "Museum Sri Baduga", kategori: "Museum", tahun: "1974", harga: "2000 - 3000"
-            },
-            {
-                nama: "Museum Geologi", kategori: "Museum", tahun: "1928", harga: "3000 - 5000"
-            },
-        ];
+    // Data grafik berasal dari database
+    const namaWisata = <?= json_encode(
+        $namaWisata,
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+    ); ?>;
 
-        // Menampilkan data ke tabel
-        function tampilkanData() {
-            const tabel = document.getElementById("tabelWisata");
-
-            tabel.innerHTML = "";
-
-            dataWisata.forEach((data, index) => {
-
-                const harga = data.harga === 0
-                    ? "Gratis"
-                    : "Rp " + data.harga.toLocaleString("id-ID");
-                const urlLokasi = "https://www.google.com/maps/search/?api=1&query="
-                    + encodeURIComponent(data.nama + ", Bandung");
-
-                tabel.innerHTML += `
-                    <tr>
-                        <td>${index + 1}</td>
-                        <td>${data.nama}</td>
-                        <td>${data.kategori}</td>
-                        <td>${data.tahun}</td>
-                        <td>${harga}</td>
-                        <td><a href="${urlLokasi}" target="_blank" rel="noopener noreferrer">Lihat Lokasi</a></td>
-                    </tr>
-                `;
-            });
-        }
-        // Menampilkan data pertama kali
-        tampilkanData();
+    const tahunWisata = <?= json_encode($tahunWisata); ?>;
 
        // Menampilkan Grafik Wisata
     Highcharts.chart('grafikSejarah', {
@@ -197,19 +230,17 @@
     },
 
     xAxis: {
-        categories: [
-            'Taman Tegalega','Museum KAA','Alun-Alun Bandung','Saung Angklung Udjo','Museum Sri Baduga','Museum Geologi'
-        ],
+     categories: namaWisata
+
     },
 
-    yAxis: {
-        min: 1900,
-        max: 2020,
-        tickInterval: 20,
-        title: {
-            text: null
-        }
+   yAxis: {
+    min: 1900,
+    title: {
+        text: 'Tahun Berdiri'
+    }
     },
+
     legend: {
         enabled: false
     },
@@ -221,7 +252,8 @@
     },
 
     series: [{
-        data: [1933, 1980, 1980, 1966, 1974, 1928]
+        name : 'Tahun Berdiri',
+        data : tahunWisata
     }],
 
     credits: {
